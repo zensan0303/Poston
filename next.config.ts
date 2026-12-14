@@ -2,7 +2,12 @@
 const nextConfig = {
   reactStrictMode: false, // 開発時の2重実行を避ける
   images: {
-    domains: ['firebasestorage.googleapis.com'],
+    remotePatterns: [
+      {
+        protocol: 'https',
+        hostname: 'firebasestorage.googleapis.com',
+      },
+    ],
     minimumCacheTTL: 31536000, // 1年間キャッシュ
     formats: ['image/avif', 'image/webp'], // 最適な画像形式を使用
   },
