@@ -6,6 +6,7 @@ import { getDbInstance } from '@/lib/firebase';
 import Calendar from '@/components/Calendar';
 import EventModal from '@/components/EventModal';
 import MarqueeBanner from '@/components/MarqueeBanner';
+import LogoMarquee from '@/components/LogoMarquee';
 import Link from 'next/link';
 import { Lightbulb, Mail, Shield, Trophy } from 'lucide-react';
 import { Event } from '@/types';
@@ -158,6 +159,7 @@ export default function Home() {
 
       {/* お知らせバナー */}
       <MarqueeBanner />
+      <LogoMarquee />
 
       {/* メインコンテンツ */}
       <main className="max-w-6xl mx-auto p-4 md:p-8">
