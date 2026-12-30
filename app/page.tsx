@@ -207,7 +207,6 @@ export default function Home() {
             <Lightbulb size={20} aria-hidden="true" className="text-primary-600" />
             予定をタップすると詳細が表示されます
           </p>
-          <p className="text-gray-700 mt-2">予定は開始から3か月間表示されます。</p>
         </div>
       </main>
 
