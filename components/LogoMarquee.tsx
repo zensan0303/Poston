@@ -74,21 +74,24 @@ export default function LogoMarquee() {
   };
 
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    if (!event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
+    if (event.pointerType !== 'mouse' || event.button !== 0) return;
     draggingRef.current = true;
     mousePointerRef.current = event.pointerId;
     lastXRef.current = event.clientX;
     startXRef.current = event.clientX;
     movedRef.current = false;
+    // 押下元で捕捉すると、領域外の解除を受け取れ、リンクのクリック先も保てる。
     if (event.target instanceof Element) {
       event.target.setPointerCapture(event.pointerId);
     }
   };
 
   const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
-    if (!draggingRef.current || mousePointerRef.current !== event.pointerId) return;
+    if (event.pointerType !== 'mouse' || !draggingRef.current || mousePointerRef.current !== event.pointerId) return;
     const distance = Math.abs(event.clientX - startXRef.current);
-    if (!movedRef.current && distance > 5) movedRef.current = true;
+    if (!movedRef.current && distance > 5) {
+      movedRef.current = true;
+    }
     if (!movedRef.current) return;
 
     event.preventDefault();
@@ -106,9 +109,6 @@ export default function LogoMarquee() {
     if (mousePointerRef.current !== event.pointerId) return;
     mousePointerRef.current = null;
     handleInteractionEnd();
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-      event.currentTarget.releasePointerCapture(event.pointerId);
-    }
   };
 
   if (companyLogos.length === 0) return null;
@@ -129,6 +129,9 @@ export default function LogoMarquee() {
           onPointerUp={handlePointerEnd}
           onPointerCancel={handlePointerEnd}
           onLostPointerCapture={handlePointerEnd}
+          onTouchStart={() => { draggingRef.current = true; movedRef.current = false; }}
+          onTouchEnd={(event) => { if (event.touches.length === 0) handleInteractionEnd(); }}
+          onTouchCancel={(event) => { if (event.touches.length === 0) handleInteractionEnd(); }}
           onClickCapture={(event) => {
             if (movedRef.current && event.detail !== 0) {
               event.preventDefault();
@@ -143,7 +146,7 @@ export default function LogoMarquee() {
                 {companyLogos.map((logo, index) => (
                   <a key={`${logo.name}-${index}`} href={logo.url} target="_blank" rel="noopener noreferrer" tabIndex={copy === 1 ? 0 : -1} aria-label={`${logo.name}のホームページ（別タブで開きます）`} onClick={() => { void trackLogoClick(logo.id); }} onAuxClick={(event) => { if (event.button === 1) void trackLogoClick(logo.id); }} className="flex h-14 w-36 shrink-0 items-center justify-center rounded px-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-600 sm:w-44">
                     {logo.image ? (
-                      <Image src={logo.image} alt={logo.name} width={160} height={48} draggable={false} className="max-h-12 w-auto max-w-full object-contain" />
+                      <Image src={logo.image} alt={logo.name} width={160} height={48} loading="eager" draggable={false} className="max-h-12 w-auto max-w-full object-contain" />
                     ) : (
                       <span className="text-center text-sm font-bold text-slate-500">{logo.name}</span>
                     )}
