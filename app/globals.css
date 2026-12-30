@@ -30,7 +30,7 @@ body {
   cursor: grab;
   overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch;
-  touch-action: pan-x;
+  touch-action: pan-x pan-y;
 }
 
 .logo-marquee-viewport::-webkit-scrollbar {
