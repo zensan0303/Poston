@@ -4,10 +4,12 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import Link from 'next/link';
-import { collection, getDocs, deleteDoc, doc, query, orderBy } from 'firebase/firestore';
+import { collection, getDocs, deleteDoc, doc, query, orderBy, where, documentId, limit, startAfter, runTransaction, Timestamp, QueryDocumentSnapshot, DocumentData } from 'firebase/firestore';
 import { getDbInstance } from '@/lib/firebase';
 import { Event } from '@/types';
 import Calendar from '@/components/Calendar';
+import { getEventExpiration, getEventQueryStart, isEventRetained } from '@/lib/eventRetention';
+import { useRetainedEvents } from '@/lib/useRetainedEvents';
 
 type ViewMode = 'calendar' | 'list';
 
@@ -28,9 +30,12 @@ export default function EventsManagement() {
   const { user, loading: authLoading } = useAuth();
   const router = useRouter();
   const [events, setEvents] = useState<Event[]>([]);
+  const visibleEvents = useRetainedEvents(events);
   const [loading, setLoading] = useState(true);
   const [viewMode, setViewMode] = useState<ViewMode>('calendar');
   const [selectedEvent, setSelectedEvent] = useState<Event | null>(null);
+  const [migrating, setMigrating] = useState(false);
+  const [migrationMessage, setMigrationMessage] = useState('');
 
   useEffect(() => {
     if (!authLoading && !user) {
@@ -49,11 +54,12 @@ export default function EventsManagement() {
       const db = getDbInstance();
       const eventsQuery = query(
         collection(db, 'events'),
+        where('start', '>=', getEventQueryStart()),
         orderBy('start', 'asc')
       );
       const querySnapshot = await getDocs(eventsQuery);
 
-      const fetchedEvents: Event[] = querySnapshot.docs.map(d => {
+      const fetchedEvents: Event[] = querySnapshot.docs.filter(d => isEventRetained(d.data().start.toDate())).map(d => {
         const data = d.data();
         return {
           id: d.id,
@@ -74,6 +80,49 @@ export default function EventsManagement() {
       console.error('イベントの取得に失敗しました:', error);
     } finally {
       setLoading(false);
+    }
+  };
+
+  // 旧形式の予定にもTTLフィールドを設定する。トランザクションで同時編集を保護する。
+  const migrateEventExpirations = async () => {
+    if (!confirm('既存の予定に開始から3か月後の保存期限を設定します。FirestoreのTTLが有効な場合、期限切れの予定は削除されます。続けますか？')) return;
+    setMigrating(true);
+    setMigrationMessage('既存の予定を確認しています…');
+    let updated = 0;
+    let skipped = 0;
+    try {
+      const db = getDbInstance();
+      const eventsRef = collection(db, 'events');
+      let cursor: QueryDocumentSnapshot<DocumentData> | undefined;
+      while (true) {
+        const page = await getDocs(cursor
+          ? query(eventsRef, orderBy(documentId()), startAfter(cursor), limit(100))
+          : query(eventsRef, orderBy(documentId()), limit(100)));
+        if (page.empty) break;
+
+        for (const eventDoc of page.docs) {
+          if (eventDoc.data().expiresAt instanceof Timestamp) continue;
+          const result = await runTransaction(db, async transaction => {
+            const current = await transaction.get(eventDoc.ref);
+            if (!current.exists() || current.data().expiresAt instanceof Timestamp) return 'unchanged';
+            const start = current.data().start;
+            if (!(start instanceof Timestamp)) return 'invalid';
+            transaction.update(eventDoc.ref, { expiresAt: Timestamp.fromDate(getEventExpiration(start.toDate())) });
+            return 'updated';
+          });
+          if (result === 'updated') updated++;
+          if (result === 'invalid') skipped++;
+        }
+        cursor = page.docs[page.docs.length - 1];
+        setMigrationMessage(`確認中：${updated}件を更新しました`);
+        if (page.size < 100) break;
+      }
+      setMigrationMessage(`既存の予定の確認が完了しました。${updated}件を更新、${skipped}件は開始日時が不正なため対象外です。`);
+    } catch (error) {
+      console.error('予定の保存期限の設定に失敗しました:', error);
+      setMigrationMessage(`設定に失敗しました（${updated}件更新済み）。権限や接続を確認し、もう一度実行してください。`);
+    } finally {
+      setMigrating(false);
     }
   };
 
@@ -160,7 +209,14 @@ export default function EventsManagement() {
 
       {/* メインコンテンツ */}
       <main className="max-w-6xl mx-auto p-4 md:p-8">
-        {events.length === 0 && viewMode === 'list' ? (
+        <div className="mb-6 rounded-lg bg-blue-50 p-4 text-gray-700">
+          <p>予定は開始から3か月間表示されます。自動削除にはFirestoreのTTL設定が必要です。</p>
+          <button type="button" onClick={migrateEventExpirations} disabled={migrating} className="mt-3 rounded-lg bg-primary-600 px-4 py-2 font-bold text-white disabled:opacity-50">
+            {migrating ? '設定中…' : '既存の予定に保存期限を設定'}
+          </button>
+          {migrationMessage && <p role="status" className="mt-2">{migrationMessage}</p>}
+        </div>
+        {visibleEvents.length === 0 && viewMode === 'list' ? (
           <div className="bg-white rounded-lg shadow-lg p-8 text-center">
             <p className="text-lg text-gray-600 mb-4">予定がまだ登録されていません</p>
             <Link
@@ -177,7 +233,7 @@ export default function EventsManagement() {
               予定をタップ → 編集・削除　／　日付の空欄をタップ → 新規追加
             </p>
             <Calendar
-              events={events}
+              events={visibleEvents}
               onSelectEvent={(event) => setSelectedEvent(event)}
               onSelectSlot={handleSelectSlot}
             />
@@ -185,7 +241,7 @@ export default function EventsManagement() {
         ) : (
           /* ─── リスト表示 ─── */
           <div className="space-y-3">
-            {events.map((event) => (
+            {visibleEvents.map((event) => (
               <div
                 key={event.id}
                 className="bg-white rounded-xl shadow-md p-4 border-l-4 border-primary-400"
@@ -233,7 +289,7 @@ export default function EventsManagement() {
       </main>
 
       {/* カレンダーから予定を選択したときの管理者モーダル */}
-      {selectedEvent && (
+      {selectedEvent && visibleEvents.some(event => event.id === selectedEvent.id) && (
         <div
           className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
           onClick={() => setSelectedEvent(null)}

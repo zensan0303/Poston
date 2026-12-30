@@ -1,7 +1,7 @@
 'use client';
 
 import { Calendar as BigCalendar, dateFnsLocalizer, View } from 'react-big-calendar';
-import { format, parse, startOfWeek, getDay } from 'date-fns';
+import { addDays, addMonths, format, parse, startOfDay, startOfMonth, startOfWeek, subMonths, getDay } from 'date-fns';
 import { ja } from 'date-fns/locale';
 import { useState, useCallback } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
@@ -176,6 +176,22 @@ export default function Calendar({ events, onSelectEvent, onSelectSlot }: Calend
   const [view, setView] = useState<View>('month');
   const [date, setDate] = useState(new Date());
 
+  const oldestDate = startOfDay(subMonths(new Date(), 3));
+  const periodStart = (value: Date) => {
+    if (view === 'month') return startOfMonth(value);
+    if (view === 'week') return startOfWeek(value, { locale: ja });
+    return startOfDay(value);
+  };
+  const previousDate = view === 'month'
+    ? addMonths(date, -1)
+    : addDays(date, view === 'week' ? -7 : -1);
+  const canGoBack = periodStart(previousDate).getTime() >= periodStart(oldestDate).getTime();
+
+  const navigate = (nextDate: Date) => {
+    if (periodStart(nextDate).getTime() < periodStart(oldestDate).getTime()) return;
+    setDate(nextDate < oldestDate ? oldestDate : nextDate);
+  };
+
   const handleSelectEvent = useCallback(
     (event: Event) => {
       if (onSelectEvent) {
@@ -346,7 +362,7 @@ export default function Calendar({ events, onSelectEvent, onSelectSlot }: Calend
           view={view}
           onView={setView}
           date={date}
-          onNavigate={setDate}
+          onNavigate={navigate}
           eventPropGetter={eventStyleGetter}
           dayPropGetter={dayPropGetter}
           components={{
@@ -368,20 +384,16 @@ export default function Calendar({ events, onSelectEvent, onSelectSlot }: Calend
       <div className="border-t border-gray-200 p-4 md:p-4 bg-gray-50">
         <div className="flex gap-2 justify-between">
           <button
-            onClick={() => {
-              const newDate = new Date(date);
-              if (view === 'month') newDate.setMonth(newDate.getMonth() - 1);
-              else if (view === 'week') newDate.setDate(newDate.getDate() - 7);
-              else newDate.setDate(newDate.getDate() - 1);
-              setDate(newDate);
-            }}
-            className="flex-1 bg-gradient-to-r from-primary-500 to-primary-600 hover:from-primary-600 hover:to-primary-700 text-white font-bold py-4 px-4 rounded-lg transition-all shadow-md text-sm md:text-lg whitespace-nowrap text-left"
+            type="button"
+            onClick={() => navigate(previousDate)}
+            disabled={!canGoBack}
+            className="flex-1 bg-gradient-to-r from-primary-500 to-primary-600 hover:from-primary-600 hover:to-primary-700 text-white font-bold py-4 px-4 rounded-lg transition-all shadow-md text-sm md:text-lg whitespace-nowrap text-left disabled:bg-none disabled:bg-gray-200 disabled:text-gray-500 disabled:shadow-none disabled:cursor-not-allowed"
           >
             <span className="inline-flex items-center gap-2 w-full justify-start">
               <span className="w-4 text-center" aria-hidden="true">
-                <ChevronLeft size={16} className="text-white/90" />
+                <ChevronLeft size={16} />
               </span>
-              <span className="text-white">前へ</span>
+              <span>前へ</span>
             </span>
           </button>
           <button
@@ -397,11 +409,10 @@ export default function Calendar({ events, onSelectEvent, onSelectSlot }: Calend
           </button>
           <button
             onClick={() => {
-              const newDate = new Date(date);
-              if (view === 'month') newDate.setMonth(newDate.getMonth() + 1);
-              else if (view === 'week') newDate.setDate(newDate.getDate() + 7);
-              else newDate.setDate(newDate.getDate() + 1);
-              setDate(newDate);
+              const nextDate = view === 'month'
+                ? addMonths(date, 1)
+                : addDays(date, view === 'week' ? 7 : 1);
+              navigate(nextDate);
             }}
             className="flex-1 bg-gradient-to-r from-primary-500 to-primary-600 hover:from-primary-600 hover:to-primary-700 text-white font-bold py-4 px-4 rounded-lg transition-all shadow-md text-sm md:text-lg whitespace-nowrap text-left"
           >
