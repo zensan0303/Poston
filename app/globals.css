@@ -22,6 +22,38 @@ body {
   }
 }
 
+/* 企業ロゴを途切れずに流す */
+.logo-marquee-viewport {
+  overflow-x: auto;
+  scrollbar-width: none;
+  cursor: grab;
+  touch-action: pan-x pan-y;
+}
+
+.logo-marquee-viewport::-webkit-scrollbar {
+  display: none;
+}
+
+.logo-marquee-viewport:active {
+  cursor: grabbing;
+}
+
+.logo-marquee-track {
+  display: flex;
+  width: max-content;
+  min-width: 400%;
+}
+
+.logo-marquee-group {
+  display: flex;
+  flex-shrink: 0;
+  justify-content: space-around;
+  align-items: center;
+  min-width: 25%;
+  gap: 1.5rem;
+  padding: 0.5rem 0.75rem;
+}
+
 /* React Big Calendar用のスタイル */
 .rbc-calendar {
   font-size: 1rem;
