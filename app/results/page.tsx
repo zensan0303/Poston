@@ -8,10 +8,13 @@ import { GameResult } from '@/types';
 import { format } from 'date-fns';
 import { ja } from 'date-fns/locale';
 
+const INITIAL_VISIBLE_GAMES = 3;
+
 export default function ResultsPage() {
   const [games, setGames] = useState<GameResult[]>([]);
   const [loading, setLoading] = useState(true);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [showAllGames, setShowAllGames] = useState(false);
 
   useEffect(() => {
     fetchGames();
@@ -161,7 +164,7 @@ export default function ResultsPage() {
               <p className="text-xl text-gray-600">試合結果がまだありません</p>
             </div>
           ) : (
-            games.map(game => {
+            (showAllGames ? games : games.slice(0, INITIAL_VISIBLE_GAMES)).map(game => {
               const isExpanded = expandedId === game.id;
               const hasDetail = (game.inningScores && game.inningScores.length > 0) || game.notes;
               return (
@@ -271,6 +274,19 @@ export default function ResultsPage() {
             })
           )}
         </div>
+
+        {games.length > INITIAL_VISIBLE_GAMES && (
+          <div className="mt-6 text-center">
+            <button
+              type="button"
+              onClick={() => setShowAllGames(prev => !prev)}
+              aria-expanded={showAllGames}
+              className="bg-primary-500 text-white px-8 py-3 rounded-xl font-bold text-lg hover:bg-primary-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 transition-colors"
+            >
+              {showAllGames ? '試合結果を閉じる ▲' : 'もっと見る ▼'}
+            </button>
+          </div>
+        )}
       </main>
 
       {/* フッター */}
