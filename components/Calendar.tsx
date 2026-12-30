@@ -1,12 +1,13 @@
 'use client';
 
 import { Calendar as BigCalendar, dateFnsLocalizer, View } from 'react-big-calendar';
-import { addDays, addMonths, format, parse, startOfDay, startOfMonth, startOfWeek, subMonths, getDay } from 'date-fns';
+import { addDays, addMonths, format, parse, startOfDay, startOfMonth, startOfWeek, getDay } from 'date-fns';
 import { ja } from 'date-fns/locale';
 import { useState, useCallback } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
 import 'react-big-calendar/lib/css/react-big-calendar.css';
 import { Event } from '@/types';
+import { getEventQueryStart } from '@/lib/eventRetention';
 
 // 2026年・2027年の日本の祝日（ハードコード）
 const HOLIDAYS_2026: { [key: string]: string } = {
@@ -176,7 +177,7 @@ export default function Calendar({ events, onSelectEvent, onSelectSlot }: Calend
   const [view, setView] = useState<View>('month');
   const [date, setDate] = useState(new Date());
 
-  const oldestDate = startOfDay(subMonths(new Date(), 3));
+  const oldestDate = startOfDay(getEventQueryStart());
   const periodStart = (value: Date) => {
     if (view === 'month') return startOfMonth(value);
     if (view === 'week') return startOfWeek(value, { locale: ja });
