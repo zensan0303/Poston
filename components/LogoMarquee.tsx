@@ -74,21 +74,22 @@ export default function LogoMarquee() {
   };
 
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    if (event.pointerType !== 'mouse' || event.button !== 0) return;
+    if (!event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
     draggingRef.current = true;
     mousePointerRef.current = event.pointerId;
     lastXRef.current = event.clientX;
     startXRef.current = event.clientX;
     movedRef.current = false;
+    event.currentTarget.setPointerCapture(event.pointerId);
   };
 
   const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
-    if (event.pointerType !== 'mouse' || mousePointerRef.current !== event.pointerId) return;
-    if (!movedRef.current && Math.abs(event.clientX - startXRef.current) > 5) {
-      movedRef.current = true;
-      event.currentTarget.setPointerCapture(event.pointerId);
-    }
+    if (!draggingRef.current || mousePointerRef.current !== event.pointerId) return;
+    const distance = Math.abs(event.clientX - startXRef.current);
+    if (!movedRef.current && distance > 5) movedRef.current = true;
     if (!movedRef.current) return;
+
+    event.preventDefault();
     event.currentTarget.scrollLeft += lastXRef.current - event.clientX;
     lastXRef.current = event.clientX;
     keepLooping();
@@ -100,9 +101,12 @@ export default function LogoMarquee() {
   };
 
   const handlePointerEnd = (event: PointerEvent<HTMLDivElement>) => {
-    if (event.pointerType !== 'mouse' || mousePointerRef.current !== event.pointerId) return;
+    if (mousePointerRef.current !== event.pointerId) return;
     mousePointerRef.current = null;
     handleInteractionEnd();
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
   };
 
   if (companyLogos.length === 0) return null;
@@ -130,9 +134,6 @@ export default function LogoMarquee() {
               movedRef.current = false;
             }
           }}
-          onTouchStart={() => { draggingRef.current = true; movedRef.current = false; }}
-          onTouchEnd={(event) => { if (event.touches.length === 0) handleInteractionEnd(); }}
-          onTouchCancel={(event) => { if (event.touches.length === 0) handleInteractionEnd(); }}
         >
           <div className="logo-marquee-track">
             {[0, 1, 2, 3, 4, 5, 6, 7].map((copy) => (
