@@ -64,8 +64,13 @@ export default function LogoMarquee() {
     const viewport = viewportRef.current;
     const width = groupRef.current?.offsetWidth ?? 0;
     if (!viewport || !width) return;
-    if (viewport.scrollLeft >= width * 2) viewport.scrollLeft -= width;
-    if (viewport.scrollLeft < width) viewport.scrollLeft += width;
+
+    // iPhoneの慣性スクロールでは一度に複数グループ分だけ飛ぶことがある。
+    // 位置を必ず 1グループ〜2グループの範囲に正規化し、空表示を防ぐ。
+    const normalized = width + ((viewport.scrollLeft - width) % width + width) % width;
+    if (Math.abs(viewport.scrollLeft - normalized) > 0.5) {
+      viewport.scrollLeft = normalized;
+    }
   };
 
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
@@ -130,7 +135,7 @@ export default function LogoMarquee() {
           onTouchCancel={(event) => { if (event.touches.length === 0) handleInteractionEnd(); }}
         >
           <div className="logo-marquee-track">
-            {[0, 1, 2, 3].map((copy) => (
+            {[0, 1, 2, 3, 4, 5, 6, 7].map((copy) => (
               <div key={copy} ref={copy === 0 ? groupRef : undefined} className="logo-marquee-group" aria-hidden={copy !== 1 ? true : undefined}>
                 {companyLogos.map((logo, index) => (
                   <a key={`${logo.name}-${index}`} href={logo.url} target="_blank" rel="noopener noreferrer" tabIndex={copy === 1 ? 0 : -1} aria-label={`${logo.name}のホームページ（別タブで開きます）`} onClick={() => { void trackLogoClick(logo.id); }} onAuxClick={(event) => { if (event.button === 1) void trackLogoClick(logo.id); }} className="flex h-14 w-36 shrink-0 items-center justify-center rounded px-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-600 sm:w-44">
