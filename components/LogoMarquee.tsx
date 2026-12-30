@@ -19,7 +19,6 @@ const companyLogos: CompanyLogo[] = [
   { id: 'yucho', name: 'ゆうちょ銀行', image: '/logos/ゆうちょ銀行ロゴ.jpg', url: 'https://www.jp-bank.japanpost.jp/' },
   { id: 'shinko', name: 'タタミショップ新幸', image: '/logos/畳ロゴ.jpg', url: 'https://herinashitatami.com' },
 ];
-s
 export default function LogoMarquee() {
   const viewportRef = useRef<HTMLDivElement>(null);
   const groupRef = useRef<HTMLDivElement>(null);
