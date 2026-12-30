@@ -80,7 +80,9 @@ export default function LogoMarquee() {
     lastXRef.current = event.clientX;
     startXRef.current = event.clientX;
     movedRef.current = false;
-    event.currentTarget.setPointerCapture(event.pointerId);
+    if (event.target instanceof Element) {
+      event.target.setPointerCapture(event.pointerId);
+    }
   };
 
   const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
