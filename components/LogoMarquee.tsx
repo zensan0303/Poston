@@ -39,11 +39,18 @@ export default function LogoMarquee() {
     const canHover = window.matchMedia('(hover: hover)');
     let frame = 0;
     let previousTime = 0;
+    let pendingDistance = 0;
     viewport.scrollLeft = group.offsetWidth;
 
     const animate = (time: number) => {
-      if (previousTime && !reducedMotion.matches && !draggingRef.current && time > pauseUntilRef.current && !(canHover.matches && viewport.matches(':hover')) && !viewport.matches(':focus-within')) {
-        viewport.scrollLeft += Math.min(time - previousTime, 50) * 0.035;
+      if (previousTime && !reducedMotion.matches && !draggingRef.current && time > pauseUntilRef.current && !(canHover.matches && viewport.matches(':hover')) && !viewport.matches(':focus-visible') && !viewport.querySelector(':focus-visible')) {
+        // iOS SafariはscrollLeftの小数を切り捨てるため、1px以上たまってから進める
+        pendingDistance += Math.min(time - previousTime, 50) * 0.035;
+        const step = Math.floor(pendingDistance);
+        if (step > 0) {
+          viewport.scrollLeft += step;
+          pendingDistance -= step;
+        }
       }
       previousTime = time;
       frame = requestAnimationFrame(animate);
@@ -105,6 +112,7 @@ export default function LogoMarquee() {
           role="region"
           aria-label="企業ロゴ一覧。横にスクロールできます"
           onScroll={keepLooping}
+          onDragStart={(event) => event.preventDefault()}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerEnd}
