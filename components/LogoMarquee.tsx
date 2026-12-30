@@ -80,6 +80,10 @@ export default function LogoMarquee() {
     lastXRef.current = event.clientX;
     startXRef.current = event.clientX;
     movedRef.current = false;
+    // 押下元で捕捉すると、領域外の解除を受け取れ、リンクのクリック先も保てる。
+    if (event.target instanceof Element) {
+      event.target.setPointerCapture(event.pointerId);
+    }
   };
 
   const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
@@ -87,7 +91,6 @@ export default function LogoMarquee() {
     const distance = Math.abs(event.clientX - startXRef.current);
     if (!movedRef.current && distance > 5) {
       movedRef.current = true;
-      event.currentTarget.setPointerCapture(event.pointerId);
     }
     if (!movedRef.current) return;
 
@@ -106,9 +109,6 @@ export default function LogoMarquee() {
     if (mousePointerRef.current !== event.pointerId) return;
     mousePointerRef.current = null;
     handleInteractionEnd();
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-      event.currentTarget.releasePointerCapture(event.pointerId);
-    }
   };
 
   if (companyLogos.length === 0) return null;
