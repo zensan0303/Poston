@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { collection, getDocs, query, orderBy, limit } from 'firebase/firestore';
+import { collection, getDocs, query, orderBy, limit, where, startAfter, QueryDocumentSnapshot, DocumentData } from 'firebase/firestore';
 import { getDbInstance } from '@/lib/firebase';
 import Calendar from '@/components/Calendar';
 import EventModal from '@/components/EventModal';
@@ -10,9 +10,12 @@ import LogoMarquee from '@/components/LogoMarquee';
 import Link from 'next/link';
 import { Lightbulb, Mail, Shield, Trophy } from 'lucide-react';
 import { Event } from '@/types';
+import { getEventQueryStart, isEventRetained } from '@/lib/eventRetention';
+import { useRetainedEvents } from '@/lib/useRetainedEvents';
 
 export default function Home() {
   const [events, setEvents] = useState<Event[]>([]);
+  const visibleEvents = useRetainedEvents(events);
   const [selectedEvent, setSelectedEvent] = useState<Event | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -26,15 +29,21 @@ export default function Home() {
   const fetchEventsInBackground = async () => {
     try {
       const db = getDbInstance();
-      const eventsQuery = query(
-        collection(db, 'events'),
-        orderBy('start', 'asc'),
-        limit(200)
-      );
-      
-      const querySnapshot = await getDocs(eventsQuery);
+      const now = new Date();
+      const eventsRef = collection(db, 'events');
+      const baseQuery = query(eventsRef, where('start', '>=', getEventQueryStart(now)), orderBy('start', 'asc'));
+      const retainedDocs: QueryDocumentSnapshot<DocumentData>[] = [];
+      let cursor: QueryDocumentSnapshot<DocumentData> | undefined;
+      while (retainedDocs.length < 200) {
+        const page = await getDocs(cursor
+          ? query(baseQuery, startAfter(cursor), limit(200))
+          : query(baseQuery, limit(200)));
+        retainedDocs.push(...page.docs.filter(doc => isEventRetained(doc.data().start.toDate(), now)));
+        if (page.size < 200) break;
+        cursor = page.docs[page.docs.length - 1];
+      }
 
-      const fetchedEvents: Event[] = querySnapshot.docs.map(doc => {
+      const fetchedEvents: Event[] = retainedDocs.slice(0, 200).map(doc => {
         const data = doc.data();
         return {
           id: doc.id,
@@ -188,7 +197,7 @@ export default function Home() {
 
         {/* カレンダー */}
         <Calendar 
-          events={events} 
+          events={visibleEvents}
           onSelectEvent={handleSelectEvent}
         />
 
@@ -198,6 +207,7 @@ export default function Home() {
             <Lightbulb size={20} aria-hidden="true" className="text-primary-600" />
             予定をタップすると詳細が表示されます
           </p>
+          <p className="text-gray-700 mt-2">予定は開始から3か月間表示されます。</p>
         </div>
       </main>
 
@@ -209,7 +219,7 @@ export default function Home() {
       </footer>
 
       {/* イベント詳細モーダル */}
-      {selectedEvent && (
+      {selectedEvent && visibleEvents.some(event => event.id === selectedEvent.id) && (
         <EventModal
           event={selectedEvent}
           isOpen={isModalOpen}

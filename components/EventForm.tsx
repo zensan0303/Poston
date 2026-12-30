@@ -6,6 +6,7 @@ import { getDbInstance } from '@/lib/firebase';
 import FileUpload from '@/components/FileUpload';
 import { Attachment } from '@/types';
 import { isSafeAttachmentUrl, sanitizePlainText } from '@/lib/security';
+import { getEventExpiration, isEventRetained } from '@/lib/eventRetention';
 
 interface EventFormProps {
   onSuccess?: () => void;
@@ -77,6 +78,10 @@ export default function EventForm({ onSuccess }: EventFormProps) {
       const endDate = new Date(formData.date);
       endDate.setHours(endHour, endMin, 0, 0);
 
+      if (!isEventRetained(startDate)) {
+        throw new Error('開始から3か月以上経過した予定は登録できません');
+      }
+
       console.log('予定を保存中:', {
         title: formData.title,
         startDate,
@@ -90,6 +95,7 @@ export default function EventForm({ onSuccess }: EventFormProps) {
         type: formData.type,
         start: Timestamp.fromDate(startDate),
         end: Timestamp.fromDate(endDate),
+        expiresAt: Timestamp.fromDate(getEventExpiration(startDate)),
         attachments: attachments.filter((att) => isSafeAttachmentUrl(att.url)),
         createdAt: Timestamp.now(),
         updatedAt: Timestamp.now(),

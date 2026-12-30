@@ -11,6 +11,18 @@
 - 📎 **ファイル添付**: Excelファイルなどを予定に添付可能
 - 🏢 **企業ロゴ**: トップページのお知らせの下にロゴを表示
 
+### 予定の保存期間と自動削除
+
+予定は開始日時から日本時間で暦上3か月が経過するとホーム、カレンダー、管理画面に表示されません。新規作成・編集時には自動削除用の `expiresAt` が設定されます。試合結果は削除対象ではありません。
+
+Firestoreから実際に自動削除するには、以下の初期設定が必要です。**設定前は古い予定は非表示になるだけで、データベースには残ります。**
+
+1. 必要な予定をバックアップしてください。削除されたデータは通常の操作では元に戻せません。
+2. Google Cloud Consoleで対象FirebaseプロジェクトのFirestoreのTTLポリシーを開き、コレクショングループ `events`、タイムスタンプフィールド `expiresAt` のTTLポリシーを作成します。TTLの有効化には時間がかかる場合があります。
+3. 管理画面の「予定管理」で「既存の予定に保存期限を設定」を実行し、完了を確認してください。既存の予定はこの操作を行うまで自動削除の対象になりません。管理者に予定の読み取り・更新権限が必要です。エラー時は再実行できます。
+
+TTLによる削除は期限ぴったりには実行されず、遅れることがあります。またFirestoreの削除料金が発生する場合があります。Firebase Storageの添付ファイルやサブコレクションはTTLでは削除されません。公開画面の非表示はアクセス制御ではないため、直接アクセスの制限が必要な場合はFirestoreのセキュリティルールも別途設定してください。
+
 ### 企業ロゴの設定
 
 ロゴを変更する場合は、画像を `public/logos/` に配置し、`components/LogoMarquee.tsx` の `companyLogos` に識別子・企業名・画像パス・リンク先を設定してください。例えば `{ id: 'company', name: '企業名', image: '/logos/company.png', url: 'https://example.com/' }` のように設定します。項目の追加・削除も可能です。お知らせが非表示または空の場合、ロゴはヘッダーの直下に表示されます。
@@ -76,6 +88,7 @@ NEXT_PUBLIC_FIREBASE_APP_ID=your_app_id
   title: string,
   start: Timestamp,
   end: Timestamp,
+  expiresAt: Timestamp, // 開始日時の3か月後。Firestore TTL用
   type: 'practice' | 'game' | 'meeting' | 'other',
   description?: string,
   location?: string,

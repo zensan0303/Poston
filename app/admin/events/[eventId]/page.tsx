@@ -10,6 +10,7 @@ import { getDbInstance, getStorageInstance } from '@/lib/firebase';
 import FileUpload from '@/components/FileUpload';
 import { Attachment } from '@/types';
 import { isSafeAttachmentUrl, sanitizePlainText } from '@/lib/security';
+import { getEventExpiration, isEventRetained } from '@/lib/eventRetention';
 
 interface EventData {
   title: string;
@@ -50,6 +51,11 @@ export default function EditEvent() {
 
       if (eventDoc.exists()) {
         const data = eventDoc.data();
+        if (!isEventRetained(data.start.toDate())) {
+          alert('この予定は保存期間を過ぎています');
+          router.push('/admin/events');
+          return;
+        }
         setFormData({
           title: data.title,
           description: data.description,
@@ -138,6 +144,10 @@ export default function EditEvent() {
     setSaving(true);
 
     try {
+      if (!isEventRetained(formData.start)) {
+        alert('開始から3か月以上経過した予定は保存できません');
+        return;
+      }
       const db = getDbInstance();
       const safeAttachments = attachments.filter((att) => isSafeAttachmentUrl(att.url));
       await updateDoc(doc(db, 'events', eventId), {
@@ -147,6 +157,7 @@ export default function EditEvent() {
         type: formData.type,
         start: formData.start,
         end: formData.end,
+        expiresAt: getEventExpiration(formData.start),
         attachments: safeAttachments,
         updatedAt: serverTimestamp(),
       });

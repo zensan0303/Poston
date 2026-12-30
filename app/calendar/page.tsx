@@ -1,19 +1,23 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { collection, getDocs, query, orderBy } from 'firebase/firestore';
+import { collection, getDocs, query, orderBy, where } from 'firebase/firestore';
 import { getDbInstance } from '@/lib/firebase';
 import Calendar from '@/components/Calendar';
 import EventModal from '@/components/EventModal';
 import Link from 'next/link';
 import { Lightbulb } from 'lucide-react';
 import { Event } from '@/types';
+import { getEventQueryStart, isEventRetained } from '@/lib/eventRetention';
+import { useRetainedEvents } from '@/lib/useRetainedEvents';
 
 export default function CalendarPage() {
   const [events, setEvents] = useState<Event[]>([]);
+  const visibleEvents = useRetainedEvents(events);
   const [selectedEvent, setSelectedEvent] = useState<Event | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
 
   useEffect(() => {
     fetchEvents();
@@ -24,11 +28,12 @@ export default function CalendarPage() {
       const db = getDbInstance();
       const eventsQuery = query(
         collection(db, 'events'),
+        where('start', '>=', getEventQueryStart()),
         orderBy('start', 'asc')
       );
       const querySnapshot = await getDocs(eventsQuery);
       
-      const fetchedEvents: Event[] = querySnapshot.docs.map(doc => {
+      const fetchedEvents: Event[] = querySnapshot.docs.filter(doc => isEventRetained(doc.data().start.toDate())).map(doc => {
         const data = doc.data();
         return {
           id: doc.id,
@@ -47,31 +52,8 @@ export default function CalendarPage() {
       setEvents(fetchedEvents);
     } catch (error) {
       console.error('イベントの取得に失敗しました:', error);
-      // デモデータを表示
-      setEvents([
-        {
-          id: '1',
-          title: '練習',
-          start: new Date(2026, 1, 20, 10, 0),
-          end: new Date(2026, 1, 20, 12, 0),
-          type: 'practice',
-          description: '通常練習',
-          location: 'グラウンドA',
-          createdAt: new Date(),
-          updatedAt: new Date(),
-        },
-        {
-          id: '2',
-          title: '試合 vs チームB',
-          start: new Date(2026, 1, 22, 14, 0),
-          end: new Date(2026, 1, 22, 16, 0),
-          type: 'game',
-          description: '公式戦',
-          location: 'スタジアム',
-          createdAt: new Date(),
-          updatedAt: new Date(),
-        },
-      ]);
+      setEvents([]);
+      setError(true);
     } finally {
       setLoading(false);
     }
@@ -108,6 +90,11 @@ export default function CalendarPage() {
 
       {/* メインコンテンツ */}
       <main className="max-w-6xl mx-auto p-4 md:p-8">
+        {error && (
+          <div role="alert" className="mb-6 rounded border-l-4 border-red-500 bg-red-50 p-4 text-lg text-red-700">
+            予定を読み込めませんでした。通信環境を確認し、ページを再読み込みしてください。
+          </div>
+        )}
         {/* 凡例 */}
         <div className="mb-6 flex flex-wrap gap-4 justify-center md:justify-start">
           <div className="flex items-center gap-2">
@@ -130,7 +117,7 @@ export default function CalendarPage() {
 
         {/* カレンダー */}
         <Calendar 
-          events={events} 
+          events={visibleEvents}
           onSelectEvent={handleSelectEvent}
         />
 
@@ -140,11 +127,12 @@ export default function CalendarPage() {
             <Lightbulb size={20} aria-hidden="true" className="text-primary-600" />
             予定をタップすると詳細が表示されます
           </p>
+          <p className="text-gray-700 mt-2">予定は開始から3か月間表示されます。</p>
         </div>
       </main>
 
       {/* イベント詳細モーダル */}
-      {selectedEvent && (
+      {selectedEvent && visibleEvents.some(event => event.id === selectedEvent.id) && (
         <EventModal
           event={selectedEvent}
           isOpen={isModalOpen}
