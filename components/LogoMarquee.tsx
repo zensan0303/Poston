@@ -17,9 +17,9 @@ const companyLogos: CompanyLogo[] = [
   { id: 'kampo', name: 'かんぽ生命', image: '/logos/かんぽ生命ロゴ.jpg', url: 'https://www.jp-life.japanpost.jp/' },
   { id: 'japan_post', name: '郵便局', image: '/logos/郵便局ロゴ.jpg', url: 'https://www.post.japanpost.jp/' },
   { id: 'yucho', name: 'ゆうちょ銀行', image: '/logos/ゆうちょ銀行ロゴ.jpg', url: 'https://www.jp-bank.japanpost.jp/' },
-  { id: 'shinko', name: 'タタミショップ新幸', image: '/logos/畳ロゴ.jpg', url: 'http://herinashitatami.com' },
+  { id: 'shinko', name: 'タタミショップ新幸', image: '/logos/畳ロゴ.jpg', url: 'https://herinashitatami.com' },
 ];
-
+s
 export default function LogoMarquee() {
   const viewportRef = useRef<HTMLDivElement>(null);
   const groupRef = useRef<HTMLDivElement>(null);
